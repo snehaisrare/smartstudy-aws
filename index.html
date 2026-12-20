@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartStudy AI — AWS Serverless</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --pill-bg: #dbeafe;
+      --pill-ink: #1e40af;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --warn-bg: #fef3c7;
+      --warn-ink: #92400e;
+      --danger: #dc2626;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 780px;
+      margin: 32px auto;
+      padding: 0 20px;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 4px; font-size: 28px; }
+    p.sub { color: var(--muted); margin: 0; font-size: 14px; }
+    .meta-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-ink);
+    }
+    .pill.ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .panel, .card {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    textarea, select, input {
+      width: 100%;
+      padding: 11px 12px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      box-sizing: border-box;
+      background: #fff;
+      color: var(--ink);
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1 1 180px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+    .chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { width: 100%; background: var(--accent); color: #fff; margin-top: 6px; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-ghost { background: #eff6ff; color: var(--accent); padding: 6px 10px; font-size: 12px; }
+    .btn-danger { background: #fef2f2; color: var(--danger); padding: 6px 10px; font-size: 12px; }
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 18px 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .card { margin-top: 12px; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .engine-tag {
+      font-size: 11px;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .topic-title { margin: 8px 0 6px; font-size: 16px; font-weight: 700; }
+    .result-body {
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 14px;
+      color: #1e293b;
+    }
+    .card-foot {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .actions { display: flex; gap: 6px; }
+    .feedback { margin-top: 8px; font-size: 13px; color: var(--danger); min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>SmartStudy AI</h1>
+      <p class="sub">Serverless Study Explainer • Flask, boto3, DynamoDB &amp; AWS SAM</p>
+    </div>
+    <div class="meta-pills">
+      <span id="storagePill" class="pill">Checking...</span>
+      <span id="reqPill" class="pill">req: -</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <textarea id="topic" rows="3" maxlength="300" placeholder="Paste a concept, algorithm, or code snippet (e.g., Dijkstra's Algorithm)..."></textarea>
+    <div id="topicChips" class="chips" aria-label="Quick topics"></div>
+    <div class="row">
+      <select id="mode">
+        <option value="ELI5">Explain Like I'm 5</option>
+        <option value="Trace">Step-by-Step Trace</option>
+        <option value="Quiz">3 Quick Quiz Questions</option>
+      </select>
+      <button id="explainBtn" class="btn-primary" onclick="generate()">Explain &amp; Save</button>
+    </div>
+    <div id="feedback" class="feedback"></div>
+  </div>
+
+  <div class="stats-bar" id="statsBar">Loading stats...</div>
+
+  <div class="row" style="margin-bottom: 8px;">
+    <input id="searchInput" type="search" placeholder="Search saved topics or notes..." oninput="debouncedHistory()" />
+    <select id="modeFilter" onchange="loadHistory()">
+      <option value="">All modes</option>
+      <option value="ELI5">ELI5</option>
+      <option value="Trace">Trace</option>
+      <option value="Quiz">Quiz</option>
+    </select>
+    <select id="engineFilter" onchange="loadHistory()">
+      <option value="">All engines</option>
+      <option value="cs-knowledge-base">cs-knowledge-base</option>
+      <option value="rule-analyzer">rule-analyzer</option>
+    </select>
+  </div>
+
+  <div id="history"></div>
+
+  <script>
+    let searchTimer = null;
+    const latestResults = new Map();
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setFeedback(msg, isError = true) {
+      const el = document.getElementById("feedback");
+      el.style.color = isError ? "var(--danger)" : "var(--ok-ink)";
+      el.textContent = msg;
+    }
+
+    function updateReqPill(res) {
+      const reqId = res.headers.get("X-Request-Id");
+      if (reqId) {
+        document.getElementById("reqPill").textContent = `req: ${reqId}`;
+      }
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch("/api/status");
+        updateReqPill(res);
+        const data = await res.json();
+        const pill = document.getElementById("storagePill");
+        const st = data.storage_status || "UNKNOWN";
+        pill.textContent = `${data.table_name || "StudyHistory"} • ${st}`;
+        pill.className = "pill " + (st === "ACTIVE" || st === "EMULATED" ? "ok" : "warn");
+      } catch {
+        const pill = document.getElementById("storagePill");
+        pill.textContent = "Status unavailable";
+        pill.className = "pill warn";
+      }
+    }
+
+    async function loadTopics() {
+      try {
+        const res = await fetch("/api/topics");
+        updateReqPill(res);
+        const data = await res.json();
+        const wrap = document.getElementById("topicChips");
+        wrap.innerHTML = (data.topics || []).slice(0, 7).map(t =>
+          `<button type="button" class="chip" data-topic="${escapeHtml(t)}">${escapeHtml(t)}</button>`
+        ).join("");
+        wrap.querySelectorAll(".chip").forEach(btn => {
+          btn.addEventListener("click", () => {
+            document.getElementById("topic").value = btn.dataset.topic;
+            document.getElementById("topic").focus();
+          });
+        });
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch("/api/stats");
+        updateReqPill(res);
+        const data = await res.json();
+        const top = data.top_topics && data.top_topics[0]
+          ? `${data.top_topics[0].topic} (${data.top_topics[0].count})`
+          : "none yet";
+        const modes = Object.entries(data.by_mode || {})
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(" · ") || "none";
+        document.getElementById("statsBar").textContent =
+          `Saved: ${data.total_items ?? 0} · Top topic: ${top} · Modes: ${modes}`;
+      } catch {
+        document.getElementById("statsBar").textContent = "Stats unavailable";
+      }
+    }
+
+    function debouncedHistory() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadHistory, 200);
+    }
+
+    async function loadHistory() {
+      const params = new URLSearchParams({ limit: "50" });
+      const q = document.getElementById("searchInput").value.trim();
+      const mode = document.getElementById("modeFilter").value;
+      const engine = document.getElementById("engineFilter").value;
+      if (q) params.set("q", q);
+      if (mode) params.set("mode", mode);
+      if (engine) params.set("engine", engine);
+
+      const res = await fetch(`/api/history?${params.toString()}`);
+      updateReqPill(res);
+      const items = await res.json();
+      latestResults.clear();
+
+      const container = document.getElementById("history");
+      if (!Array.isArray(items) || items.length === 0) {
+        container.innerHTML = `<div class="card" style="color: var(--muted);">No matching study cards yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        latestResults.set(item.id, item.result || "");
+        const count = item.practice_count ?? 1;
+        const ts = item.timestamp ? new Date(item.timestamp).toLocaleString() : "";
+        return `
+          <div class="card" id="card-${escapeHtml(item.id)}">
+            <div class="card-head">
+              <div class="card-badges">
+                <span class="pill">${escapeHtml(item.mode)}</span>
+                <span class="engine-tag">${escapeHtml(item.engine || "rule-analyzer")}</span>
+              </div>
+              <span class="engine-tag">Practiced ${escapeHtml(count)}x</span>
+            </div>
+            <div class="topic-title">${escapeHtml(item.topic)}</div>
+            <div class="result-body">${escapeHtml(item.result)}</div>
+            <div class="card-foot">
+              <span>${escapeHtml(ts)}</span>
+              <div class="actions">
+                <button type="button" class="btn-ghost" onclick="reviewItem('${escapeHtml(item.id)}')">Review (+1)</button>
+                <button type="button" class="btn-ghost" onclick="copyItem('${escapeHtml(item.id)}')">Copy</button>
+                <button type="button" class="btn-danger" onclick="deleteItem('${escapeHtml(item.id)}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function generate() {
+      const topicEl = document.getElementById("topic");
+      const modeEl = document.getElementById("mode");
+      const btn = document.getElementById("explainBtn");
+      const topic = topicEl.value.trim();
+      if (!topic) {
+        setFeedback("Please enter a topic first.");
+        return;
+      }
+      btn.disabled = true;
+      setFeedback("", false);
+      try {
+        const res = await fetch("/api/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic, mode: modeEl.value })
+        });
+        updateReqPill(res);
+        const data = await res.json();
+        if (!res.ok) {
+          setFeedback(data.error || "Could not generate explanation.");
+          return;
+        }
+        topicEl.value = "";
+        await Promise.all([loadHistory(), loadStats(), loadStatus()]);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function reviewItem(id) {
+      const res = await fetch(`/api/history/${encodeURIComponent(id)}/review`, { method: "POST" });
+      updateReqPill(res);
+      if (res.ok) {
+        await Promise.all([loadHistory(), loadStats()]);
+      }
+    }
+
+    async function copyItem(id) {
+      const text = latestResults.get(id) || "";
+      if (navigator.clipboard && text) {
+        await navigator.clipboard.writeText(text);
+        setFeedback("Copied explanation to clipboard.", false);
+      }
+    }
+
+    async function deleteItem(id) {
+      const res = await fetch(`/api/history/${encodeURIComponent(id)}`, { method: "DELETE" });
+      updateReqPill(res);
+      if (res.ok) {
+        await Promise.all([loadHistory(), loadStats(), loadStatus()]);
+      }
+    }
+
+    Promise.all([loadStatus(), loadTopics(), loadStats(), loadHistory()]);
+  </script>
+</body>
+</html>
