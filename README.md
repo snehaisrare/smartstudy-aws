@@ -2,6 +2,13 @@
 
 A Flask + `boto3` + AWS SAM study assistant with modular CS explanations (`ELI5`, `Trace`, `Quiz`), mastery tracking (`practice_count`, review increments), search/filtering, request traceability (`X-Request-Id`), and zero-cost local DynamoDB emulation via `moto`.
 
+# AI Tools & Disclosure
+- AI coding tools were used to help draft, refactor, and harden parts of the API, tests, and CI workflow; all changes were reviewed and verified locally.
+
+## Deployment & Credits
+- Live AWS deployment was blocked by account/payment verification during the hackathon window; serverless intent is shown via `template.yaml`, GitHub Actions CI, and local `moto` emulation.
+- Built with open-source Python packages (Flask, `boto3`, `moto`); see `requirements.txt` for dependencies.
+- 
 ## Endpoints
 - `GET /health` — Liveness probe and storage status
 - `GET /api/status` — Backend label, table metadata, and item count
@@ -22,14 +29,10 @@ A Flask + `boto3` + AWS SAM study assistant with modular CS explanations (`ELI5`
 - **SAM Parity:** `app.py` exposes both the Flask app and `lambda_handler` so local runs and `template.yaml` stay aligned.
 - **Scan vs. GSI:** `db_list_items()` uses bounded `scan` pages (`Limit=50`, `max_pages=3`) for v1 simplicity in `/api/stats` and `?q=` filtering. In production at scale, replace cross-item filtering with a GSI on `mode`/`timestamp` and query-based pagination.
 
+
 ## Local Verification
 ```bash
 python -m unittest discover -v
 sam validate --lint
 
-## AI Tools & Disclosure
-- AI coding tools were used to help draft, refactor, and harden parts of the API, tests, and CI workflow; all changes were reviewed and verified locally.
 
-## Deployment & Credits
-- Live AWS deployment was blocked by account/payment verification during the hackathon window; serverless intent is shown via `template.yaml`, GitHub Actions CI, and local `moto` emulation.
-- Built with open-source Python packages (Flask, `boto3`, `moto`); see `requirements.txt` for dependencies.
