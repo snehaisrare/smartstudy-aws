@@ -26,3 +26,10 @@ A Flask + `boto3` + AWS SAM study assistant with modular CS explanations (`ELI5`
 ```bash
 python -m unittest discover -v
 sam validate --lint
+
+## AI Tools & Disclosure
+- AI coding tools were used to help draft, refactor, and harden parts of the API, tests, and CI workflow; all changes were reviewed and verified locally.
+
+## Deployment & Credits
+- Live AWS deployment was blocked by account/payment verification during the hackathon window; serverless intent is shown via `template.yaml`, GitHub Actions CI, and local `moto` emulation.
+- Built with open-source Python packages (Flask, `boto3`, `moto`); see `requirements.txt` for dependencies.
